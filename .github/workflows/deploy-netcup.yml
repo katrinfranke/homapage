@@ -1,0 +1,43 @@
+name: Deploy site to netcup
+
+on:
+  push:
+    branches: [main]
+  # The weekly publications refresh pushes with the built-in token, which does
+  # not trigger "push" workflows, so deploy after that workflow finishes too.
+  workflow_run:
+    workflows: ["Update publications from OpenAlex"]
+    types: [completed]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-netcup
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Upload over FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: a2fac.netcup.net
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          # Document root of kfranke.com, relative to the FTP home directory
+          server-dir: kfranke.com/httpdocs/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            scripts/**
