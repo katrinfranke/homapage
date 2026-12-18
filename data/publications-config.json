@@ -1,17 +1,10 @@
 {
-  "_comment": "Set `orcid` to your ORCID iD. The weekly workflow pulls works from your ORCID record and enriches each DOI from Crossref; nothing else needs to be authored here. Edit `selected` to pick papers and order; match papers by DOI. Use `overrides` to add project-page / code / slides links to any paper. `extras` are papers ORCID/Crossref don't have yet; add them here and they render alongside the auto-fetched list. `exclude_dois` hides specific papers (e.g. a preprint superseded by a published version). Changes to `selected`, `overrides`, `extras`, and `exclude_dois` take effect on next page load; no workflow re-run needed.",
+  "_comment": "Set `orcid` to your ORCID iD. The weekly workflow pulls works from your ORCID record, adds papers that only OpenAlex knows (new arXiv / bioRxiv preprints) and enriches each DOI from Crossref. Use `overrides` (keyed by lowercase DOI) to add project-page / code / slides links to any paper. `extras` are papers none of the sources have yet; add them here and they render alongside the auto-fetched list. `exclude_dois` hides specific papers (e.g. a preprint superseded by a published version under a different title). Changes to `overrides`, `extras`, and `exclude_dois` take effect on next page load; no workflow re-run needed.",
 
   "orcid": "0000-0002-8649-4835",
 
-  "selected": [
-    {"doi": "10.1016/j.neuron.2026.02.022"},
-    {"doi": "10.7554/eLife.109861.1"},
-    {"doi": "10.1038/s41586-025-08829-y"},
-    {"doi": "10.1038/s41586-022-05270-3"}
-  ],
-
   "overrides": {
-    "10.7554/eLife.109861.1": {
+    "10.7554/elife.109861": {
       "project_page": "https://enigma-brain.github.io/dual-feature-selectivity/"
     }
   },
@@ -19,6 +12,8 @@
   "extras": [],
 
   "exclude_dois": [
-    "10.1101/2025.07.16.665209"
+    "10.1101/2025.07.16.665209",
+    "10.1101/2023.03.13.532473",
+    "10.1101/2023.03.15.532836"
   ]
 }

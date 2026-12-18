@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """
-Build data/publications.json from ORCID + Crossref.
+Build data/publications.json from ORCID + Crossref + OpenAlex.
 
 ORCID provides the curated, deduped list of works (one entry per work-group).
 Crossref provides clean per-paper metadata (full author lists, venues, dates)
 keyed by DOI. For works without a DOI, or for DOIs not in Crossref, we fall
 back to ORCID's own full work record.
+
+OpenAlex then fills in what the ORCID record is missing, mainly new arXiv and
+bioRxiv preprints that were never pushed to ORCID. Datasets, peer-review
+material, corrections and conference abstracts are left out.
 
 Run from the repo root:  python scripts/update_publications.py
 No third-party deps; uses only stdlib.
@@ -14,6 +18,7 @@ No third-party deps; uses only stdlib.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -25,9 +30,38 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "data" / "publications-config.json"
 OUTPUT_PATH = ROOT / "data" / "publications.json"
-UA = "kfranke.com publications updater (mailto:kafranke@stanford.edu)"
+# Set PUBS_USER_AGENT to identify the client to the APIs (optional).
+UA = os.environ.get("PUBS_USER_AGENT") or "publications-updater/1.0"
 ORCID_BASE = "https://pub.orcid.org/v3.0"
 CROSSREF_BASE = "https://api.crossref.org"
+OPENALEX_BASE = "https://api.openalex.org"
+
+# DOI prefix -> preprint server, for preprints that come without a venue
+_PREPRINT_SERVERS = {
+    "10.1101": "bioRxiv",
+    "10.64898": "bioRxiv",
+    "10.48550": "arXiv",
+    "10.7554": "eLife",
+    "10.21203": "Research Square",
+}
+# OpenAlex works to skip: data repositories and conference abstracts
+_OPENALEX_SKIP_PREFIXES = (
+    "10.5281",   # Zenodo
+    "10.5061",   # Dryad
+    "10.12751",  # G-Node datasets, Bernstein Conference abstracts
+    "10.57967",  # Hugging Face
+    "10.6084",   # figshare
+    "10.17617",  # Edmond
+)
+_OPENALEX_TYPES = {
+    "article", "preprint", "review", "editorial", "book-chapter",
+    "conference-paper", "data-paper",
+}
+_SKIP_TITLE = re.compile(
+    r"^\s*(author response|author correction|publisher correction|correction|"
+    r"erratum|corrigendum|invited session|reviewer|decision letter|elife assessment|peer review)\b",
+    re.I,
+)
 
 
 def fetch_json(url: str) -> dict | None:
@@ -83,6 +117,9 @@ _TYPE_MAP = {
     "proceedings-article": "conference-paper",
     "conference-paper": "conference-paper",
     "report": "report",
+    "data-paper": "article",
+    "review": "article",
+    "editorial": "article",
     "other": "article",
 }
 
@@ -125,12 +162,21 @@ def from_crossref(message: dict, doi: str) -> dict:
     venues = message.get("container-title") or []
     venue = venues[0] if venues else None
 
+    # Prefer a full date (year-month-day) so the list sorts properly;
+    # print dates are often year-only.
     parts = None
-    for k in ("published-print", "published-online", "issued", "created"):
+    keys = ("published-online", "posted", "published-print", "published", "issued")
+    for k in keys:
         dp = (message.get(k) or {}).get("date-parts") or []
-        if dp and dp[0]:
+        if dp and dp[0] and len(dp[0]) == 3:
             parts = dp[0]
             break
+    if parts is None:
+        for k in keys + ("created",):
+            dp = (message.get(k) or {}).get("date-parts") or []
+            if dp and dp[0]:
+                parts = dp[0]
+                break
     iso, yr = None, None
     if parts:
         y = int(parts[0])
@@ -160,6 +206,87 @@ def from_crossref(message: dict, doi: str) -> dict:
         "url": url,
         "type": normalize_type(message.get("type")),
     }
+
+
+def from_openalex(w: dict) -> dict:
+    doi = (w.get("doi") or "").replace("https://doi.org/", "").lower() or None
+    source = ((w.get("primary_location") or {}).get("source") or {}).get(
+        "display_name"
+    )
+    if source:
+        source = re.sub(r"\s*\(.*\)\s*$", "", source)  # "arXiv (Cornell University)"
+    date = w.get("publication_date")
+    authors = [
+        (a.get("author") or {}).get("display_name")
+        for a in w.get("authorships") or []
+    ]
+    return {
+        "id": "openalex:" + (w.get("id") or "").split("/")[-1],
+        "doi": doi,
+        "title": (w.get("title") or "").strip(),
+        "year": int(date[:4]) if date else w.get("publication_year"),
+        "date": date,
+        "authors": [a for a in authors if a],
+        "venue": source,
+        "url": f"https://doi.org/{doi}" if doi else w.get("id"),
+        "type": normalize_type(w.get("type")),
+    }
+
+
+def fetch_openalex_works(orcid: str) -> list[dict]:
+    out: list[dict] = []
+    cursor = "*"
+    while cursor:
+        url = (
+            f"{OPENALEX_BASE}/works?filter=author.orcid:{orcid}"
+            "&select=id,doi,title,type,publication_date,publication_year,"
+            f"authorships,primary_location&per-page=200&cursor={cursor}"
+        )
+        data = fetch_json(url) or {}
+        results = data.get("results") or []
+        out.extend(results)
+        cursor = (data.get("meta") or {}).get("next_cursor") if results else None
+        time.sleep(0.1)
+    return out
+
+
+def keep_openalex(w: dict) -> bool:
+    doi = (w.get("doi") or "").replace("https://doi.org/", "").lower()
+    title = w.get("title") or ""
+    if not title or _SKIP_TITLE.search(title):
+        return False
+    if (w.get("type") or "").lower() not in _OPENALEX_TYPES:
+        return False
+    if doi.startswith(_OPENALEX_SKIP_PREFIXES):
+        return False
+    if re.search(r"\.sa\d+$", doi):  # eLife peer-review material
+        return False
+    return True
+
+
+def tidy(record: dict) -> dict:
+    """Label preprints consistently and give them their server as venue."""
+    doi = record.get("doi") or ""
+    venue = (record.get("venue") or "").strip()
+    if re.search(r"rxiv", venue, re.I):
+        record["type"] = "preprint"
+    if record.get("type") == "preprint" and not venue:
+        record["venue"] = _PREPRINT_SERVERS.get(doi.split("/")[0])
+    return record
+
+
+def resolve_doi(doi: str) -> tuple[str, dict | None]:
+    """Return (doi, crossref record). An eLife reviewed-preprint DOI
+    (10.7554/elife.N.k) is swapped for the version of record once it exists."""
+    m = re.fullmatch(r"(10\.7554/elife\.\d+)\.\d+", doi)
+    if m:
+        vor = fetch_crossref_work(m.group(1))
+        time.sleep(0.1)
+        if vor and vor.get("type") == "journal-article":
+            return m.group(1), vor
+    cr = fetch_crossref_work(doi)
+    time.sleep(0.1)
+    return doi, cr
 
 
 def fetch_orcid_works(orcid: str) -> list[dict]:
@@ -195,7 +322,7 @@ def _dedup_score(w: dict) -> tuple[int, int]:
 
 
 def normalize_title(t: str | None) -> str:
-    return re.sub(r"\s+", " ", (t or "").lower()).strip()
+    return re.sub(r"[^a-z0-9]+", " ", (t or "").lower()).strip()
 
 
 def dedup_by_title(works: list[dict]) -> list[dict]:
@@ -240,8 +367,7 @@ def main() -> int:
         record: dict | None = None
 
         if doi:
-            cr = fetch_crossref_work(doi)
-            time.sleep(0.1)
+            doi, cr = resolve_doi(doi)
             if cr:
                 record = from_crossref(cr, doi)
                 n_crossref += 1
@@ -262,6 +388,58 @@ def main() -> int:
             continue
         works.append(record)
 
+    print(f"[openalex] fetching works for {orcid}", file=sys.stderr)
+    oa_records = [from_openalex(w) for w in fetch_openalex_works(orcid) if keep_openalex(w)]
+    oa_by_title: dict[str, list[dict]] = {}
+    for rec in oa_records:
+        oa_by_title.setdefault(normalize_title(rec.get("title")), []).append(rec)
+
+    # ORCID entries without a DOI: complete them from OpenAlex (DOI, real date)
+    for i, w in enumerate(works):
+        if w.get("doi"):
+            continue
+        cands = [c for c in oa_by_title.get(normalize_title(w.get("title")), []) if c.get("doi")]
+        if not cands:
+            continue
+        best = min(cands, key=_dedup_score)
+        doi, cr = resolve_doi(best["doi"])
+        if cr and doi not in exclude:
+            works[i] = from_crossref(cr, doi)
+        else:
+            w["url"] = w.get("url") or best.get("url")
+            if best.get("date") and (w.get("date") or "").endswith("-01-01"):
+                w["date"] = best["date"]
+                w["year"] = int(best["date"][:4])
+
+    # Add what ORCID does not list (mostly new arXiv / bioRxiv preprints),
+    # or lists only as a preprint although a published version exists
+    n_openalex = 0
+    known_dois = {w["doi"] for w in works if w.get("doi")}
+    best_score: dict[str, tuple[int, int]] = {}
+    for w in works:
+        k = normalize_title(w.get("title"))
+        best_score[k] = min(best_score.get(k, (9, 9)), _dedup_score(w))
+    for rec in oa_records:
+        doi = rec.get("doi")
+        key = normalize_title(rec.get("title"))
+        if doi and (doi in known_dois or doi in exclude):
+            continue
+        if key in best_score and _dedup_score(rec) >= best_score[key]:
+            continue
+        if doi:
+            doi, cr = resolve_doi(doi)
+            if doi in known_dois or doi in exclude:
+                continue
+            if cr:
+                rec = from_crossref(cr, doi)
+        works.append(rec)
+        best_score[key] = min(best_score.get(key, (9, 9)), _dedup_score(rec))
+        if doi:
+            known_dois.add(doi)
+        n_openalex += 1
+        print(f"[openalex] + {rec.get('date')} {rec.get('title')}", file=sys.stderr)
+
+    works = [tidy(w) for w in works]
     works = dedup_by_title(works)
     works.sort(
         key=lambda x: (x.get("date") or f"{x.get('year') or 0}-00-00"),
@@ -269,13 +447,14 @@ def main() -> int:
     )
 
     print(
-        f"[done] {len(works)} works (crossref: {n_crossref}, orcid full: {n_orcid_full})",
+        f"[done] {len(works)} works (crossref: {n_crossref}, orcid full: {n_orcid_full}, "
+        f"added from openalex: {n_openalex})",
         file=sys.stderr,
     )
 
     out = {
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "source": "orcid+crossref",
+        "source": "orcid+crossref+openalex",
         "filter": f"orcid:{orcid}",
         "count": len(works),
         "works": works,

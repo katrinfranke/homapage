@@ -1,11 +1,10 @@
-// Render selected + full publications from data/publications.json
+// Render all publications, newest first, from data/publications.json
 // and data/publications-config.json.
 //
-// Config controls which papers appear in Selected (by DOI) and which
-// papers get extra "pub-links" (project page, code, slides, preprint, video).
+// Config controls which papers get extra "pub-links" (project page, code,
+// slides, preprint, video), which are hidden, and manual extras.
 
 (function () {
-  const selectedRoot = document.getElementById("pubs-selected");
   const allRoot = document.getElementById("pubs-all");
   const metaEl = document.getElementById("pubs-meta");
   if (!allRoot) return;
@@ -17,7 +16,6 @@
     .then(([pubs, cfg]) => render(pubs, cfg))
     .catch((err) => {
       console.error(err);
-      if (selectedRoot) selectedRoot.innerHTML = "";
       allRoot.innerHTML =
         '<p class="pubs-error">Could not load publications data. Please try again later.</p>';
     });
@@ -108,7 +106,6 @@
   function render(pubs, cfg) {
     const openalexWorks = (pubs && pubs.works) || [];
     const overrides = (cfg && cfg.overrides) || {};
-    const selected = (cfg && cfg.selected) || [];
     const excludeDois = new Set(
       ((cfg && cfg.exclude_dois) || []).map(normalizeDoi).filter(Boolean)
     );
@@ -135,44 +132,14 @@
       return db.localeCompare(da);
     });
 
-    // Index by DOI and by openalex id for lookups
-    const byDoi = new Map();
-    const byId = new Map();
-    for (const w of works) {
-      const d = normalizeDoi(w.doi);
-      if (d) byDoi.set(d, w);
-      if (w.id) byId.set(w.id, w);
-    }
+    // Override keys are DOIs (any case) or ids
+    const overrideByDoi = new Map(
+      Object.entries(overrides).map(([k, v]) => [normalizeDoi(k), v])
+    );
+    const overrideFor = (w) =>
+      overrideByDoi.get(normalizeDoi(w.doi)) || overrides[w.id] || null;
 
-    function lookup(entry) {
-      if (entry.doi) {
-        const d = normalizeDoi(entry.doi);
-        if (byDoi.has(d)) return byDoi.get(d);
-      }
-      if (entry.openalex) {
-        const id = entry.openalex.split("/").pop();
-        if (byId.has(id)) return byId.get(id);
-      }
-      return null;
-    }
-
-    // ---------- Selected section ----------
-    if (selectedRoot) {
-      const items = [];
-      for (const entry of selected) {
-        const w = lookup(entry);
-        if (!w) continue;
-        const override = overrides[normalizeDoi(w.doi)] || overrides[w.id] || null;
-        items.push(renderPub(w, override));
-      }
-      if (items.length) {
-        selectedRoot.innerHTML = items.join("");
-      } else {
-        selectedRoot.innerHTML = "";
-      }
-    }
-
-    // ---------- Full list, grouped by year ----------
+    // ---------- Full list, newest first, grouped by year ----------
     const filtered = works.filter((w) => !excludeDois.has(normalizeDoi(w.doi)));
     const byYear = new Map();
     for (const w of filtered) {
@@ -190,14 +157,14 @@
     for (const y of years) {
       parts.push(`<h2 class="pub-year">${escape(String(y))}</h2>`);
       for (const w of byYear.get(y)) {
-        const override = overrides[normalizeDoi(w.doi)] || overrides[w.id] || null;
+        const override = overrideFor(w);
         parts.push(renderPub(w, override));
       }
     }
 
     if (!parts.length) {
       allRoot.innerHTML =
-        '<p class="pubs-loading">No publications yet. The list will populate once the weekly OpenAlex sync runs (Actions &rarr; Update publications from OpenAlex &rarr; Run workflow).</p>';
+        '<p class="pubs-loading">No publications yet. The list will populate once the weekly sync runs (Actions &rarr; Update publications from OpenAlex &rarr; Run workflow).</p>';
     } else {
       allRoot.innerHTML = parts.join("");
     }
@@ -207,7 +174,7 @@
       if (pubs.generated_at) {
         const d = new Date(pubs.generated_at);
         const stamp = d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-        metaEl.textContent = `Auto-updated from ${sourceLabel} on ${stamp} · ${pubs.count ?? filtered.length} works.`;
+        metaEl.textContent = `Auto-updated from ${sourceLabel} on ${stamp} · ${filtered.length} works.`;
       } else {
         metaEl.textContent = `Awaiting first ${sourceLabel} sync.`;
       }
