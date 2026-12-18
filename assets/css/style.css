@@ -271,6 +271,13 @@ a.card:hover {
   border-bottom: 1px solid var(--border);
   margin-bottom: 3rem;
 }
+.page-figure { margin: 0 0 2.5rem; }
+.page-figure img {
+  display: block; width: 100%; height: auto;
+  border-radius: var(--radius);
+  background: #000;
+}
+.page-figure figcaption { margin-top: .7rem; color: var(--muted); font-size: .9rem; max-width: 72ch; }
 .prose { max-width: 72ch; }
 .prose h2 {
   font-family: 'Fraunces', serif;
