@@ -4,10 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Research — Katrin Franke</title>
-<meta name="description" content="Research by Katrin Franke. Combining large-scale recordings of neural activity with AI models to decode the neural code of visual intelligence." />
+<meta name="description" content="Research by Katrin Franke. Studying the neuronal code underlying visual perception and intelligence, combining large-scale recordings of single neurons with digital twin models." />
 <link rel="canonical" href="https://kfranke.com/research.html" />
 <meta property="og:title" content="Research — Katrin Franke" />
-<meta property="og:description" content="Decoding the neural code of visual intelligence with large-scale neural recordings and AI models." />
+<meta property="og:description" content="The neuronal code underlying visual perception and intelligence, studied with large-scale recordings and digital twin models." />
 <meta property="og:url" content="https://kfranke.com/research.html" />
 <meta property="og:image" content="https://kfranke.com/images/avatar.jpg" />
 <link rel="icon" type="image/png" href="images/logo.png" />
@@ -38,62 +38,49 @@
     <header class="page-header">
       <span class="eyebrow">Research</span>
       <h1>How the brain sees.</h1>
-      <p class="lede">
-        Vision feels effortless. It is also one of the most computationally
-        demanding things a brain does. I study the neural code that turns
-        sensory input into robust, generalizing perception, and the intelligent
-        behavior it makes possible.
-      </p>
     </header>
 
     <article class="prose">
-      <h2>The neural code of intelligent behavior</h2>
       <p>
-        Biological vision is intelligent because of what it allows an animal to
-        do. It generalizes zero-shot to novel scenes, recognizes objects under
-        unfamiliar lighting, and remains robust to nuisance variables that still
-        derail current AI systems. I want to understand how the brain implements
-        these computations.
+        Biological vision generalizes to new situations without extensive
+        training. I study the neuronal code behind this ability: how neurons
+        along the visual system, from the retina to the visual cortex, represent
+        the visual world and give rise to perception and intelligence.
+        Specifically, I ask which features of a scene are encoded at each stage,
+        how that code transforms from one brain area to the next, and how those
+        representations support the visual tasks an animal needs to perform.
       </p>
       <p>
-        I study how single neurons and populations of neurons in the visual
-        system convert high-dimensional sensory input into a code that supports
-        behavior. My work spans the retina to the cortex, in mice and primates.
-        The results that compel me most are those in which apparently complex
-        activity resolves into simple, interpretable structure.
+        To answer these questions, I combine large-scale recordings of single
+        neurons in awake, behaving mice and macaques with computational models.
+        Using recorded activity, visual input, and behavior, I train
+        &ldquo;digital twins&rdquo; of the visual system. These models allow me
+        to run inference on a brain area, asking what its activity looks like
+        under a given visual input and behavioral state. I treat them strictly
+        as an input&ndash;output mapping, not as an account of how the brain
+        works internally. Their value is scale: experiments can be run in the
+        model that aren&rsquo;t feasible in the animal, such as screening
+        millions of natural images to find what drives a neuron most and least,
+        and the resulting hypotheses can then be tested in new recordings. To
+        keep interpretation on pace with the data, I also use
+        vision&ndash;language models to describe in plain words what neurons are
+        selective for.
+      </p>
+      <p>
+        By comparing neuronal representations across mice and primates, I aim
+        to separate general principles of visual processing from
+        species-specific solutions. Establishing what is represented at each
+        stage constrains how the underlying circuits and mechanisms can work.
+        You can explore specific findings in the publications and blog posts
+        below.
       </p>
 
-      <h2>Why now</h2>
-      <p>
-        The tools to address this question have only recently become available.
-        Large-scale recordings now capture the activity of thousands of neurons
-        simultaneously across the visual hierarchy. AI models trained on these
-        data, including foundation models of neural activity and digital twins
-        of individual visual areas, predict a neuron&rsquo;s response to arbitrary
-        inputs with high fidelity. These models remain largely opaque internally,
-        in the same sense that AlphaFold is opaque, but they are cheap to query
-        at scale.
-      </p>
-      <p>
-        A predictive model returns a neural response for any input I provide.
-        That makes it possible to run millions of in silico experiments on the
-        visual system. I use them to synthesize most-exciting stimuli for
-        individual neurons, sweep continuous stimulus parameters, and dissociate
-        variables that no real experiment could disentangle. Each result
-        generates a candidate hypothesis. I bring the most promising ones back
-        to the animal for empirical validation. The hypotheses that hold up
-        become the foundation for mechanistic, biologically grounded models that
-        can be manipulated to make causal predictions, including in disease.
-      </p>
-      <p>
-        Record, predict, hypothesize at scale, verify, build mechanism. I expect
-        this loop to define the next decade of vision neuroscience.
-      </p>
-
-      <p style="margin-top: 2rem;">
-        Based at the <a href="https://enigmaproject.ai" target="_blank" rel="noopener">Enigma Project</a> at Stanford.
-        Full list of papers and preprints on the <a href="publications.html">Publications page</a>.
-      </p>
+      <ul style="margin-top: 2rem;">
+        <li><a href="publications.html">Publications</a>: full list of papers and preprints</li>
+        <li>Blog post: <a href="https://enigma-brain.github.io/dual-feature-selectivity/" target="_blank" rel="noopener">Dual-feature selectivity enables bidirectional coding in visual cortical neurons</a></li>
+        <li>Blog post: <a href="https://enigma-brain.github.io/letting-the-neural-code-speak/" target="_blank" rel="noopener">Letting the neural code speak</a></li>
+        <li>Blog post: <a href="https://enigma-brain.github.io/ntt/" target="_blank" rel="noopener">Neurons to Tokens</a></li>
+      </ul>
     </article>
   </div>
 </main>
