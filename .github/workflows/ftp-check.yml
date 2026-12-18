@@ -1,0 +1,24 @@
+name: FTP connection check (read-only)
+
+on:
+  push:
+    branches: [ftp-check]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+    steps:
+      - name: Secrets are set
+        run: test -n "$FTP_USERNAME" && test -n "$FTP_PASSWORD"
+      - name: Login over FTPS
+        run: curl -sS --ssl-reqd --user "$FTP_USERNAME:$FTP_PASSWORD" --list-only ftp://a2fac.netcup.net/ > /dev/null
+      - name: List kfranke.com/httpdocs
+        run: curl -sS --ssl-reqd --user "$FTP_USERNAME:$FTP_PASSWORD" --list-only ftp://a2fac.netcup.net/kfranke.com/httpdocs/ | wc -l
+      - name: List neu.kfranke.com/httpdocs
+        run: curl -sS --ssl-reqd --user "$FTP_USERNAME:$FTP_PASSWORD" --list-only ftp://a2fac.netcup.net/neu.kfranke.com/httpdocs/ | wc -l
