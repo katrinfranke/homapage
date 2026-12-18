@@ -1,11 +1,17 @@
 {
-  "_comment": "Set `orcid` to your ORCID iD. The weekly workflow pulls works from your ORCID record, adds papers that only OpenAlex knows (new arXiv / bioRxiv preprints) and enriches each DOI from Crossref. Use `overrides` (keyed by lowercase DOI) to add project-page / code / slides links to any paper. `extras` are papers none of the sources have yet; add them here and they render alongside the auto-fetched list. `exclude_dois` hides specific papers (e.g. a preprint superseded by a published version under a different title). Changes to `overrides`, `extras`, and `exclude_dois` take effect on next page load; no workflow re-run needed.",
+  "_comment": "Set `orcid` to your ORCID iD. The weekly workflow pulls works from your ORCID record, adds papers that only OpenAlex knows (new arXiv / bioRxiv preprints) and enriches each DOI from Crossref. Use `overrides` (keyed by lowercase DOI) to add blog-post / project-page / code / slides links to any paper. `extras` are papers none of the sources have yet; add them here and they render alongside the auto-fetched list. `exclude_dois` hides specific papers (e.g. a preprint superseded by a published version under a different title). Changes to `overrides`, `extras`, and `exclude_dois` take effect on next page load; no workflow re-run needed.",
 
   "orcid": "0000-0002-8649-4835",
 
   "overrides": {
     "10.7554/elife.109861": {
-      "project_page": "https://enigma-brain.github.io/dual-feature-selectivity/"
+      "blog": "https://enigma-brain.github.io/dual-feature-selectivity/"
+    },
+    "10.48550/arxiv.2605.12485": {
+      "blog": "https://enigma-brain.github.io/letting-the-neural-code-speak/"
+    },
+    "10.48550/arxiv.2611.38540": {
+      "blog": "https://enigma-brain.github.io/ntt/"
     }
   },
 

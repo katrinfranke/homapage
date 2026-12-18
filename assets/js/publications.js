@@ -52,6 +52,7 @@
     if (url) links.push({ label: "Paper", href: url });
     if (override) {
       if (override.preprint) links.push({ label: "Preprint", href: override.preprint });
+      if (override.blog) links.push({ label: "Blog post", href: override.blog });
       if (override.project_page) links.push({ label: "Project page", href: override.project_page });
       if (override.code) links.push({ label: "Code", href: override.code });
       if (override.data) links.push({ label: "Data", href: override.data });
